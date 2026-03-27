@@ -1,0 +1,53 @@
+# 在 GitHub Windows Runner 上打包 DFS Crawler（目录模式，内含 DFS Crawler.exe）
+# 触发：手动 workflow_dispatch，或推送以 v 开头的 tag（如 v1.0.0）
+name: Build Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -e
+          python -m pip install --upgrade pip wheel setuptools
+          pip install -r requirements.txt
+          pip install PyQt6 pyinstaller certifi
+          # Windows CPU 轮子在 PyPI；与本地 venv 版本对齐
+          pip install paddlepaddle==3.3.1 paddleocr==3.4.0 paddlex==3.4.2
+
+      - name: Preflight (skip external HTTPS)
+        shell: bash
+        env:
+          PREFLIGHT_SKIP_NETWORK: "1"
+        run: python tools/preflight_check.py --skip-network
+
+      - name: PyInstaller
+        shell: bash
+        run: |
+          set -e
+          rm -rf build dist
+          python -m PyInstaller -y gui_qt_win.spec
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DFS-Crawler-Windows
+          path: dist/DFS Crawler/
+          if-no-files-found: error

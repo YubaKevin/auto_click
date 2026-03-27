@@ -1,0 +1,26 @@
+# 虚拟环境与本地构建产物（体积大，且不应进版本库）
+.venv/
+.venv*/
+venv/
+dist/
+build/
+*.spec.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+*.egg
+
+# 系统/IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# PyInstaller
+*.manifest
