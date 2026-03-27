@@ -106,63 +106,64 @@ python main.py --help
 
 ```mermaid
 flowchart TB
-  subgraph S0["启动：Crawler.crawl"]
-    A0([开始]) --> A1[确定目标包名 / 创建本次截图目录]
-    A1 --> A2[可选：显示点按反馈、首屏等待]
-    A2 --> A3["bootstrap 截屏（含加载检测）"]
-    A3 --> A4{"qwen_vl_dfs 且已配置 Key？"}
-    A4 -->|是| A5["通义：infer_exploration_profile"]
-    A4 -->|否| A6[使用 generic 等默认预设]
-    A5 --> A7
+  subgraph S0["阶段0-启动 crawl"]
+    A0([开始]) --> A1[确定包名与截图目录]
+    A1 --> A2[可选点按反馈与首屏等待]
+    A2 --> A3[bootstrap截屏含加载检测]
+    A3 --> A4{"qwen_vl_dfs且已配置Key"}
+    A4 -->|是| A5[通义 infer_exploration_profile]
+    A4 -->|否| A6[generic等默认预设]
+    A5 --> A7[首屏分析 DFS为analyze_screen_qwen_vl_dfs否则detect_elements]
     A6 --> A7
-    A7["首屏分析：DFS 模式为 analyze_screen_qwen_vl_dfs；否则 detect_elements"]
-    A7 --> A8["add_page → 根 PageState"]
-    A8 --> A9["_explore(根页, is_root=true)"]
+    A7 --> A8[add_page 根PageState]
+    A8 --> A9[_explore根页 is_root=true]
   end
 
-  subgraph S1["_explore：当前页循环"]
-    B0((本页循环)) --> B1{"还有未点元素？\n（或滚动后仍有新区域）"}
-    B1 -->|否| BX["穷尽：滚动 / 内容类限滑等"]
-    BX --> BY{"当前是根页？"}
-    BY -->|是| BZ([本层 _explore 返回])
-    BY -->|否| BJ["Back/手势回到父 PageState\n（父层 _explore 从循环处继续）"]
+  subgraph S1["阶段1-_explore本页循环"]
+    B0((本页循环)) --> B1{"还有未点元素或滚动后仍有"}
+    B1 -->|否| BX[穷尽滚动与内容类限滑等]
+    BX --> BY{"当前是根页"}
+    BY -->|是| BZ([本层_explore返回])
+    BY -->|否| BJ[Back或手势回父PageState]
     BJ --> B0
-    B1 -->|是| C1["probe 与元素来源截图一致？"]
+    B1 -->|是| C1{"probe与元素来源截图一致"}
     C1 -->|否| B1
-    C1 -->|是| C2["_tap_allowed？"]
+    C1 -->|是| C2["tap_allowed判断"]
     C2 -->|否| B1
-    C2 -->|是| C3["tap → 点击后截屏"]
-    C3 --> C4{"离开目标 App？"}
-    C4 -->|是| C5["尝试拉回；失败则中止"]
+    C2 -->|是| C3[tap与点击后截屏]
+    C3 --> C4{"离开目标App"}
+    C4 -->|是| C5[尝试拉回失败则中止]
     C5 --> BZ
-    C4 -->|否| D0
   end
 
-  subgraph S2["点击后分支（换屏后）"]
-    D0{"与「本页首屏」同屏？\npHash / 可选通义"}
-    D0 -->|是| D1["无效点击；可选同屏复核全理解"]
+  subgraph S2["阶段2-点击后换屏分支"]
+    D0{"与父页首屏同屏 pHash或通义"}
+    D0 -->|是| D1[无效点击可选同屏复核全理解]
     D1 --> B0
-    D0 -->|否| E1{"已知历史页？\n通义 match + pHash 兜底"}
-    E1 -->|是| E2["不新建子树；手势回到父探索上下文"]
+    D0 -->|否| E1{"已知历史页 通义match与pHash兜底"}
+    E1 -->|是| E2[不新建子树手势回父探索上下文]
     E2 --> B0
-    E1 -->|否| E3["新屏全理解 + meta"]
-    E3 --> E4{"跳过子树？\n同逻辑/骨架且无新入口"}
+    E1 -->|否| E3[新屏全理解加meta]
+    E3 --> E4{"跳过子树 同逻辑骨架无新入口"}
     E4 -->|是| E2
-    E4 -->|否| E5["add_page → _explore(子页) 递归"]
-    E5 --> E6["子树返回后：确认已回父屏\n否则 _navigate_back_to 等"]
+    E4 -->|否| E5[add_page并_explore子页递归]
+    E5 --> E6[子树返回后确认回父屏否则navigate_back_to]
     E6 --> B0
   end
 
-  subgraph S3["crawl 收尾"]
-    F0([根 _explore 返回后]) --> F1["restore_show_touches"]
-    F1 --> F2["run_summary.json"]
-    F2 --> F3["可选截图去重"]
+  subgraph S3["阶段3-crawl收尾"]
+    F0([根_explore返回后]) --> F1[restore_show_touches]
+    F1 --> F2[run_summary.json]
+    F2 --> F3[可选截图去重]
     F3 --> F4([结束])
   end
 
   A9 --> B0
   BZ --> F0
+  C4 -->|否未离开App| D0
 ```
+
+**GitHub 上若看不到图**：仓库主页的 `README` 应自动渲染 Mermaid（公开/私有仓库均支持）。若仍只显示代码块，可将 ```mermaid … ``` 内容复制到 [Mermaid Live Editor](https://mermaid.live) 校验。本次已做兼容处理：**去掉子图内对后续子图节点的前向连线**（改为在图末尾 `C4 --> D0`）、**菱形判断统一加双引号**、**去掉中文弯引号与换行**，避免解析失败。
 
 **上图体现的三层结构**（读图时按此对照源码与日志即可）：
 
